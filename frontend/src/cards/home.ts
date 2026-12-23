@@ -37,6 +37,7 @@ export interface HomeConfig extends CardConfig {
   weather?: string;
   temperature?: string;
   humidity?: string;
+  picture?: string;
   scenes?: string[];
   hold_scenes?: string[];
   mode?: string;
@@ -155,6 +156,9 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
       :host{display:block;position:relative;height:288px}
       .sky{position:absolute;inset:0 0 auto;height:148px;overflow:hidden;background:linear-gradient(var(--wv-surface),var(--wv-primary-light))}
       .sky img{position:absolute;inset:0;width:100%;height:100%}
+      .sky.picture img{object-fit:cover}
+      .sky.picture::after{content:"";position:absolute;inset:0;background:radial-gradient(115% 130% at 0 30%,rgba(var(--wv-surface-rgb),.85),rgba(var(--wv-surface-rgb),.6) 40%,transparent 64%)}
+      .sky.picture.night::after{background-color:rgba(var(--wv-surface-rgb),.45)}
       .sky i{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--wv-warning-pale);transition:transform 60s linear}
       .sky.night{background:linear-gradient(var(--wv-surface),var(--wv-primary-fill))}
       .night i{background:var(--wv-text)}
@@ -180,6 +184,11 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
         .scenes.shortcuts{top:198px;height:108px}
         :host:has(.shortcuts) .slot{top:136px;height:54px}
         :host:has(.shortcuts) .vals{top:98px}
+      }
+      @media not all and (max-aspect-ratio:5/7){
+        .sky.picture.tall{height:224px}
+        .sky.picture.tall img{top:0;height:100%}
+        .tall~.slot{top:232px;height:56px}
       }
       @media(prefers-reduced-motion:reduce){.sky i{transition:none}}
       .clock small{font-size:14px;font-weight:400;letter-spacing:0;margin-inline-start:6px}
@@ -294,6 +303,7 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
         { name: "weather", selector: { entity: { domain: "weather" } } },
         { name: "temperature", selector: { entity: { domain: "sensor", device_class: "temperature" } } },
         { name: "humidity", selector: { entity: { domain: "sensor", device_class: "humidity" } } },
+        { name: "picture", selector: { text: {} } },
         { name: "scenes", selector: { entity: { multiple: true, domain: ["scene", "script"] } } },
         { name: "hold_scenes", selector: { entity: { multiple: true, domain: ["scene", "script"] } } },
         { name: "mode", selector: { entity: { domain: "input_select" } } },
@@ -758,10 +768,10 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8M10 20a2.5 2.5 0 0 0 4 0"/></svg>
       ${grid ? label : nothing}</button>`;
     return html`
-      <div class="sky ${night ? "night" : ""}" aria-hidden="true">
-        ${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
+      <div class="sky ${night ? "night" : ""} ${this.config.picture ? "picture" : ""} ${grid || scenes.length ? "" : "tall"}" aria-hidden="true">
+        ${this.config.picture ? html`<img alt="" src=${this.config.picture}>` : html`${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
         <img alt="" src=${house.href}>
-        ${effect ? html`<img alt="" src=${weatherUrl}>` : nothing}
+        ${effect ? html`<img alt="" src=${weatherUrl}>` : nothing}`}
       </div>
       <div class="home-label">${t(hass.locale.language,"home")}</div>
       <div class="clock">${header ? html`<span class="time">${this.#clock(hass)}</span><div class="actions">${grid ? nothing : doorbell}${rooms}</div>` : this.#clock(hass)}</div>

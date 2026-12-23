@@ -395,3 +395,25 @@ it.each([["en","Dryer","Paused"],["cs","Sušička","Pozastaveno"],["fr","Sèche-
     vi.useRealTimers();
   }
 });
+
+it.each([
+  [undefined, "above_horizon", false],
+  ["/local/picture.webp", "above_horizon", false],
+  ["/local/picture.webp", "below_horizon", true],
+])("shows the picture %s instead of the house with the sun %s", async (picture, sun, night) => {
+  const card = new WallViewHome();
+  card.setConfig({type:"custom:wallview-home", weather:"weather.home", ...(picture && {picture})});
+  card.hass = fakeHass({areas:[], entities:[{id:"weather.home", state:"rainy"}, {id:"sun.sun", state:sun}]});
+  document.body.append(card);
+  try {
+    await card.updateComplete;
+    const sky = card.shadowRoot!.querySelector(".sky")!;
+    const images = [...sky.querySelectorAll("img")].map(image => image.getAttribute("src"));
+    expect(sky.classList.contains("picture")).toBe(!!picture);
+    expect(sky.classList.contains("night")).toBe(night);
+    if (picture) expect(images).toEqual([picture]);
+    else expect(images[0]).toContain("dusk/house.svg");
+  } finally {
+    card.remove();
+  }
+});

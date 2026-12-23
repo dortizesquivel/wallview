@@ -68,6 +68,10 @@ strategy:
 
 ## Home values and activities
 
+### Your own picture
+
+Set `picture` on the `wallview-home` card to a URL and the home page shows it instead of the house and the weather drawing. Animated WebP and GIF files play. The side with the clock is shaded so the text stays readable, and the picture is darker after sunset. Without scenes, a mode or shortcuts, the picture takes the free height: 480×336 pixels fill it, otherwise 480×222.
+
 ### Dynamic weather
 
 Home defaults to the first weather entity in Home Assistant's states. Set `home.weather` as in the central example to choose a specific one. Indoor readings default to the first eligible temperature and humidity sensors in the panel's area. Home uses Home Assistant's time zone, `sun.sun` for day and night, and solar azimuth when available. The daylight fallback runs from 06:00 to 18:00. The house lights up with the scoped lights and switches to winter artwork in December through February or when the weather state contains snow.
