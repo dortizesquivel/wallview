@@ -48,6 +48,8 @@ export interface PanelSettings {
   rest_page: "home" | "panel";
   return_home_after: number;
   hold_scenes: string[];
+  clock_page?: string;
+  clock_entities?: string[];
 }
 
 export interface DashboardConfig {

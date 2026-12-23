@@ -179,6 +179,10 @@ ${css`
   .bar .title + .title {padding:0;flex:1}
   .bar {column-gap:4px}
   .edge {position:absolute;inset:auto 0 0;height:12px;touch-action:pan-x}
+  .clock {position:absolute;inset:0;z-index:200;touch-action:none}
+  .clock iframe {width:100%;height:100%;border:0;display:block;pointer-events:none;opacity:0;transition:opacity .4s;background:var(--wv-surface)}
+  .clock.shown iframe {opacity:1}
+  :host([clock]) .pager,:host([clock]) .overlays {visibility:hidden}
   .directory {position:absolute;inset:56px 12px 14px;display:flex;flex-direction:column;gap:8px}
   .directory button {overflow:hidden;position:relative;border:0;border-radius:16px;background:var(--wv-elevated);color:inherit;font:600 15px var(--wv-font);padding:0}
   .directory button:active {background:var(--wv-muted-fill)}

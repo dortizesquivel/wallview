@@ -4,6 +4,7 @@ import { directoryScope, displayedScope } from "./scope";
 import { html, render } from "lit";
 import type { WallViewCard } from "./cards/base";
 import { hasDetails } from "./cards/tile";
+import { ClockPage } from "./clock-page";
 import { loadDetails } from "./lazy";
 import { formatTime, numberFormat, useHomeTimeZone } from "./fmt";
 import { domainOf, type HomeAssistant, type PanelInfo } from "./hass";
@@ -113,6 +114,7 @@ export class WallViewPanel extends HTMLElement {
   #ringTimes = new Map<string, number>();
   #configEpoch = 0;
   #call?: Intercom;
+  #clock: ClockPage;
   #contact?: { target: Element; pointerId: number };
   #stack: OpenOverlay[] = [];
   #overlayCache = new Map<string, OpenOverlay>();
@@ -152,6 +154,7 @@ export class WallViewPanel extends HTMLElement {
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: "open" });
+    this.#clock = new ClockPage(this, this.#root);
     render(
       html`<style>${panelStyles}</style>
         <div class="wv-bg bg"></div>
@@ -280,6 +283,7 @@ export class WallViewPanel extends HTMLElement {
     }
     if (hass.connected !== previous.connected) this.#connection(hass.connected);
     if (!this.#pages.length) return;
+    this.#clock.update(hass);
     if (this.#display?.entities().some((id) => previous.states[id] !== hass.states[id])) this.#display.receive(hass);
     if (this.#call) this.#call.update(hass, !this.#displayOff && !document.hidden);
     const ring = this.#bell?.ring;
@@ -377,6 +381,7 @@ export class WallViewPanel extends HTMLElement {
 
   disconnectedCallback(): void {
     this.#endCall();
+    this.#clock.stop();
     this.#contact = undefined;
     useHomeTimeZone(false);
     window.removeEventListener("pointerdown", this.#windowDown, { capture: true });
@@ -739,6 +744,8 @@ export class WallViewPanel extends HTMLElement {
     this.#displaySearched = undefined;
     this.#generatedJson = JSON.stringify(result);
     this.#settings = { ...DEFAULT_SETTINGS, ...result.wallview };
+    this.#clock.configure(this.#settings.clock_page, this.#settings.clock_entities, this.#settings.panel);
+    this.#clock.update(hass);
     this.#bell = doorbell(this.#source?.strategy);
     if (this.#bell?.ring) this.#rememberRing(this.#bell.ring, hass);
     this.#since = Date.now();
