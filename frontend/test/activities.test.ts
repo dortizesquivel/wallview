@@ -405,7 +405,7 @@ it("turns to another picture of the list every minute", async () => {
   document.body.append(card);
   const shown = async () => {
     await card.updateComplete;
-    return card.shadowRoot!.querySelector(".sky img")!.getAttribute("src")!;
+    return [...card.shadowRoot!.querySelectorAll(".sky img")].at(-1)!.getAttribute("src")!;
   };
   try {
     const seen = new Set<string>();
@@ -426,6 +426,37 @@ it("turns to another picture of the list every minute", async () => {
     expect(await shown()).not.toBe(last);
     card.setConfig({type:"custom:wallview-home", weather:"weather.home", picture:"/local/d.gif"});
     expect(await shown()).toBe("/local/d.gif");
+  } finally {
+    card.remove();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the last picture under the next one until that has appeared", async () => {
+  vi.useFakeTimers();
+  const card = new WallViewHome();
+  card.setConfig({type:"custom:wallview-home", weather:"weather.home", picture:["/local/a.jpg", "/local/b.jpg"]});
+  card.hass = fakeHass({areas:[], entities:[{id:"weather.home", state:"rainy"}, {id:"sun.sun", state:"above_horizon"}]});
+  document.body.append(card);
+  const images = async () => {
+    await card.updateComplete;
+    return [...card.shadowRoot!.querySelectorAll(".sky img")];
+  };
+  const finish = (image: Element, name: string) => image.dispatchEvent(Object.assign(new Event("animationend"), {animationName:name}));
+  try {
+    const [first, ...none] = await images();
+    expect(none).toEqual([]);
+    first.dispatchEvent(new Event("load"));
+    expect(first.classList.contains("loaded")).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    const both = await images();
+    expect(both).toHaveLength(2);
+    expect(both[0]).toBe(first);
+    expect(both[1].classList.contains("loaded")).toBe(false);
+    finish(both[1], "approach");
+    expect(await images()).toHaveLength(2);
+    finish(both[1], "appear");
+    expect(await images()).toEqual([both[1]]);
   } finally {
     card.remove();
     vi.useRealTimers();

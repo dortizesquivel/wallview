@@ -70,7 +70,7 @@ strategy:
 
 ### Your own picture
 
-Set `picture` on the `wallview-home` card to a URL and the home page shows it instead of the house and the weather drawing. Animated WebP and GIF files play. With a list of URLs, the page shows one of them at random and turns to another every minute and whenever the panel wakes. The side with the clock is shaded so the text stays readable, and the picture is darker after sunset. Without scenes, a mode or shortcuts, the picture takes the free height: 480×336 pixels fill it, otherwise 480×222.
+Set `picture` on the `wallview-home` card to a URL and the home page shows it instead of the house and the weather drawing. Animated WebP and GIF files play. With a list of URLs, the page shows one of them at random and turns to another every minute and whenever the panel wakes: the next one fades in over the last and each comes slowly closer (not with reduced motion). The side with the clock is shaded so the text stays readable, and the picture is darker after sunset. Without scenes, a mode or shortcuts, the picture takes the free height: 480×336 pixels fill it, otherwise 480×222.
 
 ### Dynamic weather
 

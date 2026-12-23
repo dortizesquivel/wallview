@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { dateFormat, formatDate, formatTimeParts, numberFormat } from "../fmt";
 import { domainOf, type HassEntity, type HomeAssistant } from "../hass";
@@ -156,7 +157,11 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
       :host{display:block;position:relative;height:288px}
       .sky{position:absolute;inset:0 0 auto;height:148px;overflow:hidden;background:linear-gradient(var(--wv-surface),var(--wv-primary-light))}
       .sky img{position:absolute;inset:0;width:100%;height:100%}
-      .sky.picture img{object-fit:cover}
+      .sky.picture img{object-fit:cover;opacity:0;transform-origin:100% 60%}
+      .sky.picture img.loaded{opacity:1;animation:appear 1.2s ease-out}
+      .sky.picture.turns img.loaded{animation:appear 1.2s ease-out,approach 64s steps(640) forwards}
+      @keyframes appear{from{opacity:0}}
+      @keyframes approach{to{transform:scale(1.1)}}
       .sky.picture::after{content:"";position:absolute;inset:0;background:radial-gradient(115% 130% at 0 30%,rgba(var(--wv-surface-rgb),.85),rgba(var(--wv-surface-rgb),.6) 40%,transparent 64%)}
       .sky.picture.night::after{background-color:rgba(var(--wv-surface-rgb),.45)}
       .sky i{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--wv-warning-pale);transition:transform 60s linear}
@@ -190,7 +195,7 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
         .sky.picture.tall img{top:0;height:100%}
         .tall~.slot{top:232px;height:56px}
       }
-      @media(prefers-reduced-motion:reduce){.sky i{transition:none}}
+      @media(prefers-reduced-motion:reduce){.sky i{transition:none}.sky.picture img.loaded,.sky.picture.turns img.loaded{animation:none}}
       .clock small{font-size:14px;font-weight:400;letter-spacing:0;margin-inline-start:6px}
       .clock small.first{margin-inline-start:0;margin-inline-end:6px}
       .clock small.tight{font-size:13px}
@@ -292,6 +297,7 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
   #clockKey = "";
   #periodFit?: { key: string; tight: boolean };
   #picture?: string;
+  #leaving?: string;
 
   static getStubConfig(hass: HomeAssistant): HomeConfig {
     const ids = Object.keys(hass.states);
@@ -362,9 +368,23 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
     return [this.config.picture || []].flat();
   }
 
+  get #shown(): string | undefined {
+    const pictures = this.#pictures;
+    return pictures.find((url) => url === this.#picture) ?? pictures[0];
+  }
+
   #turnPicture(): void {
-    const others = this.#pictures.filter((url) => url !== this.#picture);
-    if (others.length) this.#picture = others[Math.floor(Math.random() * others.length)];
+    const shown = this.#shown;
+    const others = this.#pictures.filter((url) => url !== shown);
+    if (!others.length) return;
+    this.#leaving = this.hasUpdated ? shown : undefined;
+    this.#picture = others[Math.floor(Math.random() * others.length)];
+  }
+
+  #appeared(event: AnimationEvent): void {
+    if (event.animationName !== "appear" || (event.target as Element).getAttribute("src") !== this.#shown) return;
+    this.#leaving = undefined;
+    this.requestUpdate();
   }
 
   #tick(): void {
@@ -772,7 +792,8 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
     const { night, travel, house, effect, weatherUrl } = atmosphere(hass, this.config.weather, this.#lightsOn.length);
     const scenes = this.#scenes(hass);
     const pictures = this.#pictures;
-    const picture = pictures.find((url) => url === this.#picture) ?? pictures[0];
+    const picture = this.#shown;
+    const layers = pictures.filter((url) => url === this.#leaving && url !== picture).slice(0, 1).concat(picture ?? []);
     const grid = this.managed && !scenes.length ? this.config.shortcuts : undefined;
     const bell = this.managed && this.config.doorbell === true;
     const header = this.managed && (!grid || (bell && grid.length >= 3));
@@ -784,8 +805,8 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8M10 20a2.5 2.5 0 0 0 4 0"/></svg>
       ${grid ? label : nothing}</button>`;
     return html`
-      <div class="sky ${night ? "night" : ""} ${picture ? "picture" : ""} ${grid || scenes.length ? "" : "tall"}" aria-hidden="true">
-        ${picture ? html`<img alt="" src=${picture}>` : html`${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
+      <div class="sky ${night ? "night" : ""} ${picture ? "picture" : ""} ${pictures.length > 1 ? "turns" : ""} ${grid || scenes.length ? "" : "tall"}" aria-hidden="true">
+        ${picture ? repeat(layers, (url) => url, (url) => html`<img alt="" src=${url} @load=${(event: Event) => (event.target as Element).classList.add("loaded")} @animationend=${this.#appeared}>`) : html`${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
         <img alt="" src=${house.href}>
         ${effect ? html`<img alt="" src=${weatherUrl}>` : nothing}`}
       </div>
