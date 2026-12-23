@@ -37,7 +37,7 @@ export interface HomeConfig extends CardConfig {
   weather?: string;
   temperature?: string;
   humidity?: string;
-  picture?: string;
+  picture?: string | string[];
   scenes?: string[];
   hold_scenes?: string[];
   mode?: string;
@@ -291,6 +291,7 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
   #running = new Map<string, { timer: number; service: string }>();
   #clockKey = "";
   #periodFit?: { key: string; tight: boolean };
+  #picture?: string;
 
   static getStubConfig(hass: HomeAssistant): HomeConfig {
     const ids = Object.keys(hass.states);
@@ -343,6 +344,7 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
   }
 
   refresh(): void {
+    this.#turnPicture();
     this.#lastStates = undefined;
     this.#aggregate();
     this.requestUpdate();
@@ -356,8 +358,20 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
     return this.latest ?? this.hass;
   }
 
+  get #pictures(): string[] {
+    return [this.config.picture || []].flat();
+  }
+
+  #turnPicture(): void {
+    const others = this.#pictures.filter((url) => url !== this.#picture);
+    if (others.length) this.#picture = others[Math.floor(Math.random() * others.length)];
+  }
+
   #tick(): void {
-    if (!this.#skipping) this.requestUpdate();
+    if (!this.#skipping) {
+      this.#turnPicture();
+      this.requestUpdate();
+    }
     const now = new Date();
     this.#clockTimer = window.setTimeout(() => this.#tick(), 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 20);
   }
@@ -757,6 +771,8 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
     if (!hass || !this.config) return nothing;
     const { night, travel, house, effect, weatherUrl } = atmosphere(hass, this.config.weather, this.#lightsOn.length);
     const scenes = this.#scenes(hass);
+    const pictures = this.#pictures;
+    const picture = pictures.find((url) => url === this.#picture) ?? pictures[0];
     const grid = this.managed && !scenes.length ? this.config.shortcuts : undefined;
     const bell = this.managed && this.config.doorbell === true;
     const header = this.managed && (!grid || (bell && grid.length >= 3));
@@ -768,8 +784,8 @@ export class WallViewHome extends WallViewCard<HomeConfig> {
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8M10 20a2.5 2.5 0 0 0 4 0"/></svg>
       ${grid ? label : nothing}</button>`;
     return html`
-      <div class="sky ${night ? "night" : ""} ${this.config.picture ? "picture" : ""} ${grid || scenes.length ? "" : "tall"}" aria-hidden="true">
-        ${this.config.picture ? html`<img alt="" src=${this.config.picture}>` : html`${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
+      <div class="sky ${night ? "night" : ""} ${picture ? "picture" : ""} ${grid || scenes.length ? "" : "tall"}" aria-hidden="true">
+        ${picture ? html`<img alt="" src=${picture}>` : html`${((!effect && hass.states[this.config.weather ?? ""]?.state === "sunny") || effect === "night" || effect === "partlycloudy") ? html`<i style="transform:translate(${166 + 95 * travel}px,${3 - 2 * Math.sin(Math.PI * travel)}px)"></i>` : nothing}
         <img alt="" src=${house.href}>
         ${effect ? html`<img alt="" src=${weatherUrl}>` : nothing}`}
       </div>

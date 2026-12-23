@@ -396,6 +396,42 @@ it.each([["en","Dryer","Paused"],["cs","Sušička","Pozastaveno"],["fr","Sèche-
   }
 });
 
+it("turns to another picture of the list every minute", async () => {
+  vi.useFakeTimers();
+  const pictures = ["/local/a.gif", "/local/b.gif", "/local/c.gif"];
+  const card = new WallViewHome();
+  card.setConfig({type:"custom:wallview-home", weather:"weather.home", picture:pictures});
+  card.hass = fakeHass({areas:[], entities:[{id:"weather.home", state:"rainy"}, {id:"sun.sun", state:"above_horizon"}]});
+  document.body.append(card);
+  const shown = async () => {
+    await card.updateComplete;
+    return card.shadowRoot!.querySelector(".sky img")!.getAttribute("src")!;
+  };
+  try {
+    const seen = new Set<string>();
+    let last = await shown();
+    for (let minute = 0; minute < 40; minute += 1) {
+      seen.add(last);
+      vi.advanceTimersByTime(60_000);
+      const next = await shown();
+      expect(next).not.toBe(last);
+      last = next;
+    }
+    expect([...seen].sort()).toEqual(pictures);
+    card.paused = true;
+    vi.advanceTimersByTime(180_000);
+    expect(await shown()).toBe(last);
+    card.paused = false;
+    card.refresh();
+    expect(await shown()).not.toBe(last);
+    card.setConfig({type:"custom:wallview-home", weather:"weather.home", picture:"/local/d.gif"});
+    expect(await shown()).toBe("/local/d.gif");
+  } finally {
+    card.remove();
+    vi.useRealTimers();
+  }
+});
+
 it.each([
   [undefined, "above_horizon", false],
   ["/local/picture.webp", "above_horizon", false],
